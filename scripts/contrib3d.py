@@ -1,7 +1,8 @@
 """Render the last year of GitHub contributions as a 3D skyline in the portfolio's style.
 
 One column per day on a graph-paper plate; the busiest quarter of days is topped in red.
-Writes a light and a dark SVG so the README can follow the viewer's GitHub theme.
+Writes a light and a dark SVG so the README can follow the viewer's GitHub theme, plus
+contributions.json (date and count per day) that the portfolio site draws its own skyline from.
 
     GITHUB_TOKEN=... python scripts/contrib3d.py --user Tai-TZ --out dist
     python scripts/contrib3d.py --input calendar.json --out dist      # offline, from a saved GraphQL response
@@ -246,6 +247,22 @@ def main() -> None:
         path = out / f"skyline-{theme}.svg"
         path.write_text(render(calendar, args.user, theme), encoding="utf-8")
         print(f"wrote {path} ({path.stat().st_size / 1024:.1f} KB)")
+    # Plain data for taithanh.ai20k.cloud, which renders the skyline itself (no SVG is embedded there).
+    data_path = out / "contributions.json"
+    days = [[d["date"], d["contributionCount"]] for week in calendar["weeks"] for d in week["contributionDays"]]
+    data_path.write_text(
+        json.dumps(
+            {
+                "user": args.user,
+                "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "total": calendar["totalContributions"],
+                "days": days,
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+    print(f"wrote {data_path} ({data_path.stat().st_size / 1024:.1f} KB), {len(days)} days")
     print(f"{calendar['totalContributions']} contributions")
 
 
